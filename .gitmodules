@@ -1,0 +1,3 @@
+[submodule "reference/FastCode"]
+	path = reference/FastCode
+	url = https://github.com/HKUDS/FastCode
