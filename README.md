@@ -2,19 +2,28 @@
 
 **Bring semantic code intelligence to every AI coding agent.**
 
-<!-- TODO: Add badges once CI/CD and publishing are set up -->
-<!-- ![Build Status](badge-url) -->
-<!-- ![License](badge-url) -->
-<!-- ![Python Version](badge-url) -->
-<!-- ![MCP Compatible](badge-url) -->
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![MCP Compatible](https://img.shields.io/badge/MCP-compatible-purple.svg)](https://modelcontextprotocol.io/)
 
 ---
 
 ## Overview
 
-**FastCode MCP** creates an [MCP (Model Context Protocol)](https://modelcontextprotocol.io/) server **and** a Claude Code plugin that wrap [FastCode](https://github.com/HKUDS/FastCode) — a repository-level code understanding and analysis framework by HKUDS.
+**FastCode MCP** is an [MCP (Model Context Protocol)](https://modelcontextprotocol.io/) server that wraps [FastCode](https://github.com/HKUDS/FastCode) — a repository-level code understanding and analysis framework by HKUDS.
 
-The goal is simple: give coding agents — **Claude Code, Cline, Kilo Code, Cursor, Windsurf**, and any MCP-compatible client — direct access to FastCode's powerful code understanding capabilities.
+It gives coding agents — **Claude Desktop, Claude Code, Cline, Kilo Code, Cursor, Windsurf**, and any MCP-compatible client — direct access to FastCode's powerful code understanding capabilities through **15 tools** covering repository management, semantic querying, session management, and caching.
+
+### Two Modes of Operation
+
+FastCode MCP supports two modes so you can choose the setup that fits your workflow:
+
+| | Local Mode *(default)* | Remote Mode |
+|---|---|---|
+| **How it works** | Embeds FastCode engine directly in the MCP server process | Connects to a running FastCode API server via HTTP |
+| **Setup** | Single process — no separate server needed | Requires a FastCode API server running |
+| **Install size** | ~2.5 GB (PyTorch, sentence-transformers) | Lightweight (~few MB) |
+| **Best for** | Individual developers, quick start | Teams, Docker deployments, shared servers |
 
 ### Why this matters
 
@@ -26,6 +35,39 @@ Today's coding agents rely on naive file reading, `grep`, and brute-force contex
 - **Dramatic efficiency gains** — up to **10× token savings** compared to naive approaches
 
 By wrapping FastCode in an MCP server, *any* agent that speaks MCP can instantly upgrade from "read files and hope" to "understand codebases deeply."
+
+---
+
+## Quick Start
+
+### Local Mode (recommended)
+
+No separate API server needed — FastCode runs embedded in the MCP server process:
+
+```bash
+# Install with local dependencies
+uvx --from "fastcode-mcp[local]" fastcode-mcp
+
+# Or install globally
+uv tool install "fastcode-mcp[local]"
+fastcode-mcp
+```
+
+Requires LLM environment variables — see [Environment Variables](#environment-variables).
+
+### Remote Mode
+
+Connect to a running FastCode API server:
+
+```bash
+# 1. Start the FastCode API server
+cd reference/FastCode && python api.py
+
+# 2. Run the MCP server (lightweight — no heavy dependencies)
+FASTCODE_MODE=remote uvx fastcode-mcp
+```
+
+Then configure your MCP client to connect — see [Client Configuration](#client-configuration) below.
 
 ---
 
@@ -60,54 +102,44 @@ FastCode supports **8+ languages**: Python, JavaScript, TypeScript, Java, Go, C/
 
 ---
 
-## 🎯 Vision & Goals
+## MCP Tools
 
-### MCP Server
+The MCP server exposes **15 tools** organized into four categories:
 
-A standalone MCP server that any MCP-compatible client can connect to. Tools map directly to FastCode's REST API endpoints, meaning any agent that supports MCP — Claude Desktop, Cline, Kilo Code, and others — can leverage FastCode's intelligence without any custom integration work.
+### Repository Management
 
-### Claude Code Plugin
+| Tool | Description |
+|---|---|
+| `fastcode_load_repo` | Load & index a repository from a Git URL or local path |
+| `fastcode_load_cwd` | Load & index a local directory (convenience wrapper) |
+| `fastcode_load_from_cache` | Reload previously indexed repositories from disk cache |
+| `fastcode_list_repos` | List available and currently loaded repositories |
+| `fastcode_status` | Get system health and status |
+| `fastcode_repo_summary` | Get detailed repository summary and statistics |
+| `fastcode_delete_repos` | Delete repositories and their indexes |
+| `fastcode_unload_repo` | Unload a repository from memory without deleting its index |
 
-A native Claude Code plugin (e.g., `/fastcode` slash commands) that integrates FastCode directly into the Claude Code workflow. This provides a seamless code exploration experience: index a repo, ask questions, and navigate code graphs without leaving your conversation.
+### Query
 
-### Dual Interface, Single Backend
+| Tool | Description |
+|---|---|
+| `fastcode_query` | Ask a natural language question with multi-turn conversation support |
 
-Both the MCP server and Claude Code plugin communicate with the **same FastCode API instance**. One FastCode backend powers every connected agent.
+### Sessions
 
-### The Goal
+| Tool | Description |
+|---|---|
+| `fastcode_session_new` | Create a new conversation session |
+| `fastcode_session_list` | List active sessions |
+| `fastcode_session_history` | Get full dialogue history for a session |
+| `fastcode_session_delete` | Delete a session |
 
-Make FastCode a **plug-and-play code intelligence backend** for any AI coding assistant. Load a repository once, and every connected agent instantly gains deep understanding of that codebase.
+### Cache
 
----
-
-## Planned MCP Tools
-
-The following tools will be exposed via the MCP server, mapping to FastCode's REST API:
-
-| Tool | Description | Maps to API |
-|---|---|---|
-| `fastcode_load_repo` | Load and index a repository (URL or local path) | `POST /load-and-index` |
-| `fastcode_query` | Ask a natural language question about the codebase | `POST /query` |
-| `fastcode_query_stream` | Stream a query response with real-time updates | `POST /query-stream` |
-| `fastcode_list_repos` | List available and loaded repositories | `GET /repositories` |
-| `fastcode_status` | Get system health and status | `GET /status` |
-| `fastcode_session_new` | Create a new conversation session | `POST /new-session` |
-| `fastcode_session_list` | List all dialogue sessions | `GET /sessions` |
-| `fastcode_session_history` | Get full dialogue history for a session | `GET /session/{id}` |
-| `fastcode_session_delete` | Delete a dialogue session | `DELETE /session/{id}` |
-| `fastcode_repo_summary` | Get repository summary and statistics | `GET /summary` |
-| `fastcode_cache_clear` | Clear query/embedding cache | `POST /clear-cache` |
-| `fastcode_delete_repos` | Delete repositories and their indexes | `POST /delete-repos` |
-
----
-
-## Planned Claude Code Integration
-
-The Claude Code plugin will provide a native experience within Claude Code sessions:
-
-- **Slash commands** — `/fastcode-index` to load a repo, `/fastcode-query` to ask questions, `/fastcode-repos` to manage loaded repositories
-- **Automatic repository detection** — detect the current working directory and offer to index it automatically
-- **Seamless multi-turn conversations** — leverage FastCode's session management to maintain context across dialogue turns within a Claude Code session
+| Tool | Description |
+|---|---|
+| `fastcode_cache_clear` | Clear query and embedding cache |
+| `fastcode_cache_stats` | Get cache hit/miss statistics |
 
 ---
 
@@ -115,29 +147,189 @@ The Claude Code plugin will provide a native experience within Claude Code sessi
 
 ```
 ┌─────────────────────────────────────────────────┐
-│  Coding Agent                                   │
-│  (Claude Code / Cline / Kilo Code / Cursor ...) │
+│  Coding Agent (Claude Code / Cline / Kilo Code) │
 └──────────────────────┬──────────────────────────┘
-                       │ MCP Protocol / Plugin API
-                       ▼
-┌─────────────────────────────────────────────────┐
-│  FastCode MCP Server                            │
-│  (tool definitions, request routing, streaming) │
-└──────────────────────┬──────────────────────────┘
-                       │ HTTP REST
-                       ▼
-┌─────────────────────────────────────────────────┐
-│  FastCode API Server (port 8000)                │
-│  (FastAPI — repo management, query, sessions)   │
-└──────────────────────┬──────────────────────────┘
-                       │
-                       ▼
-┌─────────────────────────────────────────────────┐
-│  FastCode Engine                                │
-│  (AST parsing, indexing, retrieval, code graphs,│
-│   embedding, LLM integration)                   │
+                       │ MCP Protocol (stdio)
+┌──────────────────────▼──────────────────────────┐
+│           FastCode MCP Server                    │
+│                                                  │
+│  ┌─────────────┐    ┌──────────────────────┐    │
+│  │ Local Mode  │ OR │    Remote Mode       │    │
+│  │ (embedded   │    │ (HTTP client →       │    │
+│  │  FastCode   │    │  FastCode API)       │    │
+│  │  engine)    │    │                      │    │
+│  └─────────────┘    └──────────────────────┘    │
 └─────────────────────────────────────────────────┘
 ```
+
+**Local mode** embeds the FastCode engine directly — the MCP server *is* the engine. No network calls, no separate process.
+
+**Remote mode** acts as a thin HTTP client that forwards tool calls to a running FastCode API server, keeping the MCP server lightweight.
+
+For detailed architecture documentation, see [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+---
+
+## Prerequisites
+
+- **Python 3.11+**
+- **[uv](https://docs.astral.sh/uv/)** — for running via `uvx` (recommended) or installing globally
+- **An LLM API key** — required by FastCode for answer generation (OpenAI, OpenRouter, or local Ollama)
+
+### Additional prerequisites by mode
+
+| | Local Mode | Remote Mode |
+|---|---|---|
+| **Dependencies** | `pip install -e ".[local]"` or FastCode's `requirements.txt` | Only `mcp[cli]` and `httpx` |
+| **FastCode source** | Auto-detected in `reference/FastCode/` submodule, or set `FASTCODE_PATH` | Not needed (runs on the API server) |
+| **API server** | Not needed | Must be running (e.g., `cd reference/FastCode && python api.py`) |
+
+---
+
+## Getting Started
+
+### Option A: Local Mode (recommended)
+
+Local mode embeds FastCode directly — no separate API server needed.
+
+#### 1. Clone with submodules
+
+```bash
+git clone --recurse-submodules https://github.com/codeseys/FastCode-mcp.git
+cd FastCode-mcp
+```
+
+#### 2. Install with local extras
+
+```bash
+uv venv
+source .venv/bin/activate
+uv pip install -e ".[local]"
+```
+
+Or install FastCode dependencies directly:
+
+```bash
+uv pip install -r reference/FastCode/requirements.txt
+```
+
+#### 3. Set environment variables
+
+```bash
+export OPENAI_API_KEY="your-key-here"
+export MODEL="gpt-4o"
+# Optional: export BASE_URL="https://your-llm-endpoint.com/v1"
+```
+
+#### 4. Run the MCP server
+
+```bash
+fastcode-mcp
+# Or: python -m fastcode_mcp.server
+```
+
+The server auto-detects FastCode in `reference/FastCode/`. Override with `FASTCODE_PATH` if needed.
+
+### Option B: Remote Mode
+
+Remote mode connects to a running FastCode API server — the MCP server stays lightweight.
+
+#### 1. Start the FastCode API server
+
+```bash
+cd reference/FastCode
+python api.py
+# Or via Docker:
+docker compose up -d
+```
+
+Verify it's running:
+
+```bash
+curl http://localhost:8000/status
+```
+
+#### 2. Run the MCP server
+
+```bash
+FASTCODE_MODE=remote uvx fastcode-mcp
+```
+
+Or install and run:
+
+```bash
+uv tool install fastcode-mcp
+FASTCODE_MODE=remote fastcode-mcp
+```
+
+The server connects to `http://localhost:8000` by default. Override with `FASTCODE_API_URL`.
+
+### 3. Configure your MCP client
+
+See [Client Configuration](#client-configuration) below for copy-paste configs.
+
+---
+
+## Client Configuration
+
+### Local Mode (recommended — no API server needed)
+
+```json
+{
+  "mcpServers": {
+    "fastcode": {
+      "command": "uvx",
+      "args": ["--from", "fastcode-mcp[local]", "fastcode-mcp"],
+      "env": {
+        "FASTCODE_MODE": "local",
+        "OPENAI_API_KEY": "your-key-here",
+        "MODEL": "gpt-4o"
+      }
+    }
+  }
+}
+```
+
+### Remote Mode (connect to running API)
+
+```json
+{
+  "mcpServers": {
+    "fastcode": {
+      "command": "uvx",
+      "args": ["fastcode-mcp"],
+      "env": {
+        "FASTCODE_MODE": "remote",
+        "FASTCODE_API_URL": "http://localhost:8000"
+      }
+    }
+  }
+}
+```
+
+### Other MCP Clients
+
+Any MCP-compatible client can connect by running the appropriate command as a stdio subprocess. Set environment variables as shown above for your chosen mode.
+
+---
+
+## Environment Variables
+
+| Variable | Default | Mode | Description |
+|---|---|---|---|
+| `FASTCODE_MODE` | `local` | Both | `local` (embedded engine) or `remote` (HTTP API) |
+| `FASTCODE_API_URL` | `http://localhost:8000` | Remote | FastCode API server URL |
+| `FASTCODE_TIMEOUT_LOAD` | `1800` | Remote | Load/index timeout (seconds) |
+| `FASTCODE_TIMEOUT_QUERY` | `600` | Remote | Query timeout (seconds) |
+| `FASTCODE_TIMEOUT_DEFAULT` | `30` | Remote | Default timeout (seconds) |
+| `FASTCODE_TIMEOUT_SESSION` | `10` | Remote | Session ops timeout (seconds) |
+| `FASTCODE_PATH` | *(auto-detect)* | Local | Path to FastCode source directory |
+| `FASTCODE_CONFIG_PATH` | *(auto-detect)* | Local | Path to FastCode `config.yaml` |
+| `FASTCODE_REPO_ROOT` | `./repos` | Local | Where to store cloned repos |
+| `FASTCODE_DATA_DIR` | `./data` | Local | Where to store indexes/cache |
+| `OPENAI_API_KEY` | — | Local | LLM API key (required for local mode) |
+| `MODEL` | — | Local | LLM model name (e.g., `gpt-4o`) |
+| `BASE_URL` | — | Local | Custom LLM API base URL |
 
 ---
 
@@ -146,68 +338,58 @@ The Claude Code plugin will provide a native experience within Claude Code sessi
 ```
 FastCode-mcp/
 ├── README.md
+├── pyproject.toml              # Package config with [local] extras
+├── .gitignore
+├── .gitmodules
+├── docs/
+│   └── ARCHITECTURE.md         # Detailed architecture document
 ├── reference/
-│   └── FastCode/              # Git submodule — upstream FastCode
+│   └── FastCode/               # Git submodule — upstream FastCode
 ├── src/
-│   ├── mcp/                   # MCP server implementation
-│   │   ├── server.py          # MCP server entry point
-│   │   ├── tools/             # Tool definitions (one per tool)
-│   │   └── config.py          # Configuration & defaults
-│   └── claude-code/           # Claude Code plugin
-│       ├── plugin.py          # Plugin entry point
-│       └── commands/          # Slash command handlers
-├── tests/
-├── pyproject.toml
-└── docker-compose.yml         # Optional: run FastCode + MCP server together
+│   └── fastcode_mcp/
+│       ├── __init__.py         # Package init (v0.1.0)
+│       ├── config.py           # Settings — mode, env vars
+│       ├── errors.py           # Error types with agent-friendly messages
+│       ├── client.py           # Remote mode — async HTTP client
+│       ├── local_client.py     # Local mode — embedded FastCode engine
+│       └── server.py           # MCP server — 15 tools, dual-mode
 ```
 
 ---
 
-## Prerequisites
+## Development
 
-- **Python 3.12+**
-- **A running FastCode API instance** — local, Docker, or remote (see [FastCode docs](https://github.com/HKUDS/FastCode))
-- **An LLM API key** — OpenAI, OpenRouter, or a local Ollama instance for FastCode's answer generation
-
----
-
-## Getting Started
-
-> 🚧 **Coming soon — implementation in progress.**
-
-The general workflow will be:
+### Setup
 
 ```bash
-# 1. Clone with submodules
-git clone --recurse-submodules https://github.com/your-org/FastCode-mcp.git
+# Clone with submodules
+git clone --recurse-submodules https://github.com/codeseys/FastCode-mcp.git
 cd FastCode-mcp
 
-# 2. Start the FastCode API server
-cd reference/FastCode
-docker compose up -d
-cd ../..
+# Create a virtual environment and install in editable mode (with local extras)
+uv venv
+source .venv/bin/activate
+uv pip install -e ".[local]"
 
-# 3. Configure environment
-cp .env.example .env
-# Edit .env with your LLM API key and FastCode API URL
-
-# 4. Install dependencies
-pip install -e .
-
-# 5. Run the MCP server
-python -m src.mcp.server
-
-# 6. Connect from your coding agent
-# Add the MCP server URL to your agent's MCP configuration
+# Run the MCP server locally
+python -m fastcode_mcp.server
+# Or use the entry point:
+fastcode-mcp
 ```
 
-Detailed setup instructions will be provided once the implementation is ready.
+### Project conventions
+
+- **Python 3.11+** with `from __future__ import annotations`
+- **Async throughout** — all client calls and tool handlers are async
+- **Agent-friendly errors** — all errors are caught and formatted with actionable suggestions
+- **Dual-mode architecture** — [`server.py`](src/fastcode_mcp/server.py) dispatches to either [`local_client.py`](src/fastcode_mcp/local_client.py) or [`client.py`](src/fastcode_mcp/client.py) based on `FASTCODE_MODE`
+- **Single-file server** — all 15 tools are defined in [`server.py`](src/fastcode_mcp/server.py) using `FastMCP` decorators
 
 ---
 
 ## Contributing
 
-Contributions are welcome! This project is in its early stages and there's plenty to build.
+Contributions are welcome!
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/my-feature`)
@@ -221,9 +403,7 @@ Please open an issue first to discuss major changes.
 
 ## License
 
-<!-- TODO: Choose and add license -->
-
-License TBD. See [LICENSE](LICENSE) for details once selected.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
 ---
 
